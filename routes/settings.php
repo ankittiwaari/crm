@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
+use App\Http\Controllers\Settings\SocialAccountController;
 use App\Http\Controllers\Settings\WhatsAppSettingsController;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
@@ -33,6 +34,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('settings/whatsapp/test-message', [WhatsAppSettingsController::class, 'testMessage'])
         ->middleware('throttle:10,1')
         ->name('whatsapp-settings.test-message');
+
+    Route::get('settings/social', [SocialAccountController::class, 'index'])->name('social-accounts.index');
+    Route::get('settings/social/{network}/connect', [SocialAccountController::class, 'redirect'])->name('social-accounts.redirect');
+    Route::get('settings/social/{network}/callback', [SocialAccountController::class, 'callback'])->name('social-accounts.callback');
+    Route::delete('settings/social/accounts/{account}', [SocialAccountController::class, 'destroy'])->name('social-accounts.destroy');
 });
 
 Route::get('.well-known/passkey-endpoints', function () {

@@ -5,6 +5,7 @@ import {
     Building2,
     FileText,
     LayoutGrid,
+    Megaphone,
     Package,
     Receipt,
     Users,
@@ -29,6 +30,7 @@ import { index as invoices } from '@/routes/invoices';
 import { index as products } from '@/routes/products';
 import { index as reminders } from '@/routes/reminders';
 import { index as reports } from '@/routes/reports';
+import { index as socialPosts } from '@/routes/social/posts';
 import type { NavItem } from '@/types';
 
 const mainNavItems: NavItem[] = [
@@ -46,6 +48,11 @@ const mainNavItems: NavItem[] = [
         title: 'Invoices',
         href: invoices(),
         icon: FileText,
+    },
+    {
+        title: 'Social',
+        href: socialPosts(),
+        icon: Megaphone,
     },
     {
         title: 'Products',

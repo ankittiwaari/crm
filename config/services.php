@@ -41,4 +41,19 @@ return [
         'graph_url' => env('WHATSAPP_GRAPH_URL', 'https://graph.facebook.com'),
     ],
 
+    'social' => [
+        // OAuth apps for publishing to your own social accounts. Account tokens live in social_accounts.
+        'meta' => [
+            'client_id' => env('META_APP_ID'),
+            'client_secret' => env('META_APP_SECRET'),
+            'graph_version' => env('META_GRAPH_VERSION', 'v26.0'),
+            'graph_url' => env('META_GRAPH_URL', 'https://graph.facebook.com'),
+        ],
+        'linkedin' => [
+            'client_id' => env('LINKEDIN_CLIENT_ID'),
+            'client_secret' => env('LINKEDIN_CLIENT_SECRET'),
+            'api_version' => env('LINKEDIN_API_VERSION', '202609'),
+        ],
+    ],
+
 ];

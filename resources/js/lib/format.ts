@@ -46,6 +46,22 @@ export function formatDate(value: string | null): string {
     });
 }
 
+/**
+ * "25 Oct, 9:30 am" in the viewer's timezone.
+ */
+export function formatDateTime(value: string | null): string {
+    if (!value) {
+        return '';
+    }
+
+    return new Date(value).toLocaleString('en-IN', {
+        day: 'numeric',
+        month: 'short',
+        hour: 'numeric',
+        minute: '2-digit',
+    });
+}
+
 const relative = new Intl.RelativeTimeFormat('en-IN', { numeric: 'auto' });
 
 /**

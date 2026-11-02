@@ -8,6 +8,7 @@ import { cn, toUrl } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
 import { edit } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
+import { index as socialAccounts } from '@/routes/social-accounts';
 import { edit as editWhatsApp } from '@/routes/whatsapp-settings';
 import type { NavItem } from '@/types';
 
@@ -30,6 +31,11 @@ const sidebarNavItems: NavItem[] = [
     {
         title: 'WhatsApp',
         href: editWhatsApp(),
+        icon: null,
+    },
+    {
+        title: 'Social accounts',
+        href: socialAccounts(),
         icon: null,
     },
 ];

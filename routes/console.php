@@ -14,3 +14,5 @@ Schedule::command('backup:run')->dailyAt('02:00')->onOneServer();
 Schedule::command('backup:monitor')->dailyAt('03:00')->onOneServer();
 
 Schedule::command('sanctum:prune-expired --hours=24')->daily()->onOneServer();
+
+Schedule::command('crm:social-publish-due')->everyMinute()->withoutOverlapping()->onOneServer();

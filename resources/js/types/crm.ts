@@ -346,3 +346,77 @@ export type Expense = {
     has_receipt: boolean;
     notes: string | null;
 };
+
+export type SocialProviderValue = 'facebook' | 'instagram' | 'linkedin';
+export type SocialNetworkValue = 'meta' | 'linkedin';
+export type SocialAccountStatusValue =
+    | 'connected'
+    | 'needs_reconnect'
+    | 'disconnected';
+export type SocialPostStatusValue =
+    | 'draft'
+    | 'scheduled'
+    | 'publishing'
+    | 'published'
+    | 'partially_failed'
+    | 'failed';
+export type SocialTargetStatusValue =
+    | 'pending'
+    | 'queued'
+    | 'published'
+    | 'failed';
+
+export type SocialAccount = {
+    id: number;
+    provider: SocialProviderValue;
+    provider_label: string;
+    network: SocialNetworkValue;
+    kind_label: string;
+    name: string;
+    handle: string | null;
+    avatar_url: string | null;
+    status: SocialAccountStatusValue;
+    status_label: string;
+    last_error: string | null;
+    token_expires_at: string | null;
+    connected_at: string | null;
+    max_length: number;
+};
+
+export type SocialPostTarget = {
+    id: number;
+    account_id: number;
+    account_name: string;
+    provider: SocialProviderValue;
+    provider_label: string;
+    body_override: string | null;
+    status: SocialTargetStatusValue;
+    status_label: string;
+    permalink: string | null;
+    error: string | null;
+    published_at: string | null;
+};
+
+export type SocialMediaItem = {
+    id: number;
+    url: string;
+    name: string;
+    mime_type: string;
+    is_video: boolean;
+    size: number;
+};
+
+export type SocialPost = {
+    id: number;
+    body: string | null;
+    link_url: string | null;
+    campaign: string | null;
+    status: SocialPostStatusValue;
+    status_label: string;
+    is_editable: boolean;
+    scheduled_at: string | null;
+    published_at: string | null;
+    created_at: string | null;
+    targets: SocialPostTarget[];
+    media: SocialMediaItem[];
+};

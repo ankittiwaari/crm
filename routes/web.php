@@ -15,12 +15,19 @@ use App\Http\Controllers\InvoicePdfController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ReminderController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\Social\SocialMediaController;
+use App\Http\Controllers\Social\SocialPostController;
 use App\Http\Controllers\SubscriptionController;
 use App\Http\Controllers\SubscriptionRateChangeController;
 use App\Http\Controllers\SubscriptionRenewalController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/dashboard')->name('home');
+
+// Signed, expiring links Meta downloads post media from while publishing.
+Route::get('social/media/{media}', SocialMediaController::class)
+    ->middleware('signed')
+    ->name('social.media.show');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
@@ -45,6 +52,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('reports/export', [ReportController::class, 'export'])->name('reports.export');
 
     Route::get('expenses/{expense}/receipt', [ExpenseController::class, 'receipt'])->name('expenses.receipt');
+
+    Route::prefix('social')->name('social.')->group(function () {
+        Route::resource('posts', SocialPostController::class);
+        Route::post('posts/{post}/publish', [SocialPostController::class, 'publish'])->name('posts.publish');
+    });
 
     Route::resource('products', ProductController::class)->except(['create', 'show', 'edit']);
 
