@@ -9,6 +9,8 @@ use App\Services\Social\LinkedIn\LinkedInPublisher;
 use App\Services\Social\Meta\FacebookPublisher;
 use App\Services\Social\Meta\InstagramPublisher;
 use App\Services\Social\Meta\MetaConnector;
+use App\Services\Social\Threads\ThreadsConnector;
+use App\Services\Social\Threads\ThreadsPublisher;
 use Illuminate\Contracts\Container\Container;
 
 /**
@@ -23,6 +25,7 @@ class SocialDrivers
         return $this->container->make(match ($network) {
             SocialNetwork::Meta => MetaConnector::class,
             SocialNetwork::LinkedIn => LinkedInConnector::class,
+            SocialNetwork::Threads => ThreadsConnector::class,
         });
     }
 
@@ -32,6 +35,7 @@ class SocialDrivers
             SocialProvider::Facebook => FacebookPublisher::class,
             SocialProvider::Instagram => InstagramPublisher::class,
             SocialProvider::LinkedIn => LinkedInPublisher::class,
+            SocialProvider::Threads => ThreadsPublisher::class,
         });
     }
 }

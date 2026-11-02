@@ -23,6 +23,7 @@ beforeEach(function () {
     $this->page = SocialAccount::factory()->create(['external_id' => '111', 'name' => 'Acme Software', 'access_token' => 'page-token']);
     $this->instagram = SocialAccount::factory()->instagram()->create(['external_id' => '999', 'access_token' => 'page-token']);
     $this->linkedIn = SocialAccount::factory()->linkedIn()->create(['external_id' => 'abc123', 'access_token' => 'li-token']);
+    $this->threads = SocialAccount::factory()->threads()->create(['external_id' => '777', 'access_token' => 'threads-token']);
 });
 
 /**
@@ -112,6 +113,8 @@ test('each network\'s limits are checked before saving', function (string $accou
     'instagram without media' => ['instagram', [], 'media', 'Instagram posts need an image or video.'],
     'instagram png' => ['instagram', ['media' => [UploadedFile::fake()->image('a.png')]], 'media', 'Instagram only accepts JPEG images.'],
     'linkedin too long' => ['linkedIn', ['body' => str_repeat('a', 3001)], 'body', 'LinkedIn allows up to 3,000 characters (%s).'],
+    'threads too long' => ['threads', ['body' => str_repeat('a', 501)], 'body', 'Threads allows up to 500 characters (%s).'],
+    'threads link added to a media post' => ['threads', ['body' => str_repeat('a', 480), 'media' => [UploadedFile::fake()->image('a.jpg')]], 'body', 'Threads allows up to 500 characters (%s), including the link.'],
     'linkedin video' => ['linkedIn', ['media' => [UploadedFile::fake()->create('clip.mp4', 500, 'video/mp4')]], 'media', 'Videos cannot be posted to LinkedIn yet.'],
     'video with an image' => ['page', ['media' => [UploadedFile::fake()->create('clip.mp4', 500, 'video/mp4'), UploadedFile::fake()->image('a.jpg')]], 'media', 'A video has to be the only attachment.'],
     'empty post' => ['page', ['body' => ''], 'body', 'Write something to post on %s.'],
@@ -213,6 +216,77 @@ test('LinkedIn uploads images first and escapes its markup characters', function
         && $request['content'] === ['media' => ['id' => 'urn:li:image:C4E']]);
 
     expect($post->targets()->sole()->permalink)->toBe('https://www.linkedin.com/feed/update/urn:li:share:7001/');
+});
+
+test('a Threads text post carries its link as a preview card', function () {
+    Http::fake([
+        'graph.threads.net/v1.0/777/threads_publish' => Http::response(['id' => 'th-post-1']),
+        'graph.threads.net/v1.0/777/threads' => Http::response(['id' => 'th-container-1']),
+        'graph.threads.net/v1.0/th-container-1*' => Http::response(['status' => 'FINISHED']),
+        'graph.threads.net/v1.0/th-post-1*' => Http::response(['permalink' => 'https://www.threads.net/@acmesoft/post/xyz']),
+    ]);
+
+    $post = publishNow([$this->threads]);
+
+    Http::assertSent(fn (Request $request) => $request->url() === 'https://graph.threads.net/v1.0/777/threads'
+        && $request['access_token'] === 'threads-token'
+        && $request['media_type'] === 'TEXT'
+        && $request['text'] === 'Fee reminders on WhatsApp, now in SchoolDesk.'
+        && $request['link_attachment'] === 'https://acme.example/schooldesk');
+    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '777/threads_publish') && $request['creation_id'] === 'th-container-1');
+
+    expect($post->refresh()->status)->toBe(SocialPostStatus::Published)
+        ->and($post->targets()->sole()->provider_post_id)->toBe('th-post-1')
+        ->and($post->targets()->sole()->permalink)->toBe('https://www.threads.net/@acmesoft/post/xyz');
+});
+
+test('several images go to Threads as a carousel with the link in the text', function () {
+    Http::fake([
+        'graph.threads.net/v1.0/777/threads_publish' => Http::response(['id' => 'th-post-1']),
+        'graph.threads.net/v1.0/777/threads' => Http::sequence()
+            ->push(['id' => 'child-1'])
+            ->push(['id' => 'child-2'])
+            ->push(['id' => 'th-container-1']),
+        'graph.threads.net/v1.0/th-container-1*' => Http::response(['status' => 'FINISHED']),
+        'graph.threads.net/v1.0/th-post-1*' => Http::response(['permalink' => 'https://www.threads.net/@acmesoft/post/xyz']),
+    ]);
+
+    publishNow([$this->threads], ['media' => [UploadedFile::fake()->image('a.jpg'), UploadedFile::fake()->image('b.png')]]);
+
+    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '777/threads')
+        && $request['media_type'] === 'IMAGE'
+        && ($request->data()['is_carousel_item'] ?? null) === 'true'
+        && URL::hasValidSignature(Illuminate\Http\Request::create($request['image_url'])));
+    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '777/threads')
+        && $request['media_type'] === 'CAROUSEL'
+        && $request['children'] === 'child-1,child-2'
+        && $request['text'] === "Fee reminders on WhatsApp, now in SchoolDesk.\n\nhttps://acme.example/schooldesk");
+});
+
+test('a Threads container that fails processing fails the post with Threads\' reason', function () {
+    Http::fake([
+        'graph.threads.net/v1.0/777/threads' => Http::response(['id' => 'th-container-1']),
+        'graph.threads.net/v1.0/th-container-1*' => Http::response(['status' => 'ERROR', 'error_message' => 'FAILED_DOWNLOADING_VIDEO']),
+    ]);
+
+    $post = publishNow([$this->threads], ['media' => [UploadedFile::fake()->create('clip.mp4', 500, 'video/mp4')]]);
+    $target = $post->targets()->sole();
+
+    Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'threads_publish'));
+    expect($target->status)->toBe(SocialTargetStatus::Failed)
+        ->and($target->error)->toBe('Threads could not process the media (FAILED_DOWNLOADING_VIDEO). Check the format and size, then retry.')
+        ->and($target->provider_state)->toBeNull();
+});
+
+test('an expired Threads login fails without calling Threads and asks for a reconnect', function () {
+    Http::fake();
+    $this->threads->update(['token_expires_at' => now()->subDay()]);
+
+    $post = publishNow([$this->threads]);
+
+    Http::assertNothingSent();
+    expect($post->targets()->sole()->status)->toBe(SocialTargetStatus::Failed)
+        ->and($this->threads->refresh()->status)->toBe(SocialAccountStatus::NeedsReconnect);
 });
 
 test('an expired token fails the post and flags the account for reconnecting', function () {

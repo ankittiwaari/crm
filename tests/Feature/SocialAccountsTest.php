@@ -17,6 +17,8 @@ beforeEach(function () {
         'services.social.meta.client_secret' => 'meta-secret',
         'services.social.linkedin.client_id' => 'li-app',
         'services.social.linkedin.client_secret' => 'li-secret',
+        'services.social.threads.client_id' => 'threads-app',
+        'services.social.threads.client_secret' => 'threads-secret',
     ]);
     $this->user = User::factory()->create();
 });
@@ -132,6 +134,35 @@ test('a LinkedIn login saves the profile with its token expiry', function () {
         ->and($account->kind)->toBe(SocialAccountKind::Profile)
         ->and($account->external_id)->toBe('abc123')
         ->and($account->access_token)->toBe('li-token')
+        ->and($account->token_expires_at->toDateString())->toBe('2026-12-22');
+});
+
+test('a Threads login swaps the code for a 60-day token and saves the profile', function () {
+    Http::fake([
+        'graph.threads.net/oauth/access_token' => Http::response(['access_token' => 'short-token', 'user_id' => '777']),
+        'graph.threads.net/access_token*' => Http::response(['access_token' => 'long-token', 'token_type' => 'bearer', 'expires_in' => 5184000]),
+        'graph.threads.net/v1.0/me*' => Http::response(['id' => '777', 'username' => 'acmesoft', 'name' => 'Acme Software', 'threads_profile_picture_url' => 'https://cdn.example/t.jpg']),
+    ]);
+
+    $this->actingAs($this->user)
+        ->withSession(['social_oauth_state' => 'expected-state'])
+        ->get(route('social-accounts.callback', ['network' => 'threads', 'code' => 'auth-code', 'state' => 'expected-state']))
+        ->assertSessionHasNoErrors();
+
+    Http::assertSent(fn (Request $request) => $request->url() === 'https://graph.threads.net/oauth/access_token'
+        && $request['code'] === 'auth-code'
+        && $request['grant_type'] === 'authorization_code'
+        && $request['redirect_uri'] === route('social-accounts.callback', 'threads'));
+    Http::assertSent(fn (Request $request) => str_contains($request->url(), 'grant_type=th_exchange_token') && str_contains($request->url(), 'access_token=short-token'));
+    Http::assertSent(fn (Request $request) => str_contains($request->url(), 'v1.0/me') && str_contains($request->url(), 'access_token=long-token'));
+
+    $account = SocialAccount::query()->sole();
+
+    expect($account->provider)->toBe(SocialProvider::Threads)
+        ->and($account->kind)->toBe(SocialAccountKind::Profile)
+        ->and($account->external_id)->toBe('777')
+        ->and($account->handle)->toBe('acmesoft')
+        ->and($account->access_token)->toBe('long-token')
         ->and($account->token_expires_at->toDateString())->toBe('2026-12-22');
 });
 

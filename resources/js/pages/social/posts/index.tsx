@@ -263,7 +263,8 @@ export default function SocialPostsIndex({
                         </h1>
                         <p className="text-sm text-muted-foreground">
                             Write a promotion once and publish it to Facebook,
-                            Instagram and LinkedIn, now or on a schedule.
+                            Instagram, LinkedIn and Threads, now or on a
+                            schedule.
                         </p>
                     </div>
                     <div className="flex gap-2">

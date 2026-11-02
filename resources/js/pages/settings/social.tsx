@@ -34,6 +34,10 @@ const SETUP: Record<SocialNetworkValue, { env: string; help: string }> = {
         env: 'LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET',
         help: 'In your LinkedIn app, add the "Sign In with LinkedIn using OpenID Connect" and "Share on LinkedIn" products and paste the redirect URL under Auth. Logins last 60 days.',
     },
+    threads: {
+        env: 'THREADS_APP_ID and THREADS_APP_SECRET',
+        help: 'In your Meta app, add the "Access the Threads API" use case with the threads_basic and threads_content_publish permissions. Copy the Threads app ID and secret from its settings, and paste the redirect URL under Redirect Callback URLs. Add your Threads profile as a tester while the app is in development mode. Logins last 60 days.',
+    },
 };
 
 function RedirectUrl({ value }: { value: string }) {
@@ -141,7 +145,7 @@ export default function SocialAccounts({ accounts, networks }: Props) {
                     <Heading
                         variant="small"
                         title="Social accounts"
-                        description="Connect your own Facebook Pages, Instagram business accounts and LinkedIn profile to publish promotions from the CRM."
+                        description="Connect your own Facebook Pages, Instagram business accounts, LinkedIn and Threads profiles to publish promotions from the CRM."
                     />
                     <InputError message={errors.connect} />
 

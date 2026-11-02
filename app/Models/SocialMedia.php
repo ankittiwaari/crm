@@ -55,6 +55,6 @@ class SocialMedia extends Model
      */
     public function publicUrl(): string
     {
-        return URL::temporarySignedRoute('social.media.show', now()->addDay(), $this);
+        return URL::temporarySignedRoute('social.media.show', now()->addDay(), ['media' => $this]);
     }
 }

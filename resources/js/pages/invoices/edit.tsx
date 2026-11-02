@@ -752,7 +752,7 @@ export default function InvoiceEdit({
                         </section>
                     </div>
 
-                    <aside className="rounded-xl border bg-card p-5 shadow-xs lg:sticky lg:top-6">
+                    <aside className="rounded-xl border bg-card p-5 shadow-xs lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto">
                         <h2 className="mb-4 text-base font-semibold">
                             Summary
                         </h2>

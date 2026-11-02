@@ -116,7 +116,7 @@ class SocialPostRequest extends FormRequest
      */
     public function removedMedia(): array
     {
-        return array_map(intval(...), (array) $this->validated('remove_media', []));
+        return array_values(array_map(intval(...), (array) $this->validated('remove_media', [])));
     }
 
     /**
@@ -159,8 +159,14 @@ class SocialPostRequest extends FormRequest
             $text = trim((string) ($overrides[$account->id] ?? $this->input('body')));
             $field = filled($overrides[$account->id] ?? null) ? "overrides.{$account->id}" : 'body';
 
-            if (mb_strlen($text) > $provider->maxLength()) {
-                $validator->errors()->add($field, "{$provider->label()} allows up to ".number_format($provider->maxLength())." characters ({$account->name}).");
+            $length = mb_strlen($text);
+
+            if ($provider === SocialProvider::Threads && $media->isNotEmpty() && filled($this->input('link_url'))) {
+                $length += mb_strlen("\n\n".$this->input('link_url'));
+            }
+
+            if ($length > $provider->maxLength()) {
+                $validator->errors()->add($field, "{$provider->label()} allows up to ".number_format($provider->maxLength())." characters ({$account->name})".($length > mb_strlen($text) ? ', including the link' : '').'.');
             }
 
             if ($text === '' && $media->isEmpty()) {

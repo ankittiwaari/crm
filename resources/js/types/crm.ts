@@ -347,8 +347,12 @@ export type Expense = {
     notes: string | null;
 };
 
-export type SocialProviderValue = 'facebook' | 'instagram' | 'linkedin';
-export type SocialNetworkValue = 'meta' | 'linkedin';
+export type SocialProviderValue =
+    | 'facebook'
+    | 'instagram'
+    | 'linkedin'
+    | 'threads';
+export type SocialNetworkValue = 'meta' | 'linkedin' | 'threads';
 export type SocialAccountStatusValue =
     | 'connected'
     | 'needs_reconnect'

@@ -114,7 +114,7 @@ export function SubscriptionForm({
     };
 
     return (
-        <form onSubmit={submit} className="flex h-full flex-col">
+        <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
             <div className="flex-1 space-y-6 overflow-y-auto px-4 pb-6">
                 {isNew && (
                     <>

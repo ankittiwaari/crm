@@ -160,8 +160,9 @@ export default function SocialPostForm({ post, accounts }: Props) {
                     <Settings2 className="size-8 text-muted-foreground" />
                     <p className="font-medium">Connect an account first</p>
                     <p className="text-sm text-muted-foreground">
-                        Link your Facebook Page, Instagram or LinkedIn in
-                        settings, then come back to write your post.
+                        Link your Facebook Page, Instagram, LinkedIn or
+                        Threads in settings, then come back to write your
+                        post.
                     </p>
                     <Button asChild>
                         <Link href={socialAccounts()}>Social accounts</Link>
@@ -457,7 +458,7 @@ export default function SocialPostForm({ post, accounts }: Props) {
                     </div>
                 </div>
 
-                <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start">
+                <aside className="space-y-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:self-start lg:overflow-y-auto">
                     <div className="space-y-4 rounded-xl border bg-card p-4 shadow-xs">
                         <Field
                             id="post_scheduled_at"

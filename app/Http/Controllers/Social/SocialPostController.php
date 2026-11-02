@@ -38,6 +38,7 @@ class SocialPostController extends Controller
         $view = $request->string('view')->value();
         $view = $view === 'calendar' || array_key_exists($view, self::VIEWS) ? $view : 'queue';
         $month = $this->month($request->string('month')->value());
+        $statuses = self::VIEWS[$view] ?? null;
 
         $posts = SocialPost::query()
             ->with(['targets.account', 'media'])
@@ -46,7 +47,7 @@ class SocialPostController extends Controller
                 ->where(fn (Builder $query) => $query
                     ->whereBetween('scheduled_at', [$month, $month->endOfMonth()])
                     ->orWhereBetween('published_at', [$month, $month->endOfMonth()])))
-            ->when($view !== 'calendar', fn (Builder $query) => $query->whereIn('status', self::VIEWS[$view]))
+            ->when($statuses !== null, fn (Builder $query) => $query->whereIn('status', $statuses))
             ->when($view === 'queue', fn (Builder $query) => $query->orderBy('scheduled_at'))
             ->when($view !== 'queue', fn (Builder $query) => $query->latest('updated_at'))
             ->limit(200)

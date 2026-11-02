@@ -1,4 +1,4 @@
-import { Facebook, Instagram, Linkedin } from 'lucide-react';
+import { AtSign, Facebook, Instagram, Linkedin } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type {
@@ -11,12 +11,14 @@ const PROVIDER_ICONS: Record<SocialProviderValue, LucideIcon> = {
     facebook: Facebook,
     instagram: Instagram,
     linkedin: Linkedin,
+    threads: AtSign,
 };
 
 const PROVIDER_COLOURS: Record<SocialProviderValue, string> = {
     facebook: 'text-[#1877F2]',
     instagram: 'text-[#E4405F]',
     linkedin: 'text-[#0A66C2]',
+    threads: 'text-foreground',
 };
 
 export function ProviderIcon({

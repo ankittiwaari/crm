@@ -14,6 +14,7 @@ enum SocialProvider: string
     case Facebook = 'facebook';
     case Instagram = 'instagram';
     case LinkedIn = 'linkedin';
+    case Threads = 'threads';
 
     public function label(): string
     {
@@ -21,6 +22,7 @@ enum SocialProvider: string
             self::Facebook => 'Facebook',
             self::Instagram => 'Instagram',
             self::LinkedIn => 'LinkedIn',
+            self::Threads => 'Threads',
         };
     }
 
@@ -32,6 +34,7 @@ enum SocialProvider: string
         return match ($this) {
             self::Facebook, self::Instagram => SocialNetwork::Meta,
             self::LinkedIn => SocialNetwork::LinkedIn,
+            self::Threads => SocialNetwork::Threads,
         };
     }
 
@@ -44,6 +47,7 @@ enum SocialProvider: string
             self::Facebook => 63206,
             self::Instagram => 2200,
             self::LinkedIn => 3000,
+            self::Threads => 500,
         };
     }
 
@@ -55,6 +59,7 @@ enum SocialProvider: string
         return match ($this) {
             self::Facebook, self::Instagram => 10,
             self::LinkedIn => 9,
+            self::Threads => 20,
         };
     }
 

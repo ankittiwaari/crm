@@ -54,6 +54,13 @@ return [
             'client_secret' => env('LINKEDIN_CLIENT_SECRET'),
             'api_version' => env('LINKEDIN_API_VERSION', '202609'),
         ],
+        'threads' => [
+            // The Threads use case has its own app ID and secret (Meta app → Use cases → Threads API → Settings).
+            'client_id' => env('THREADS_APP_ID'),
+            'client_secret' => env('THREADS_APP_SECRET'),
+            'api_version' => env('THREADS_API_VERSION', 'v1.0'),
+            'api_url' => env('THREADS_API_URL', 'https://graph.threads.net'),
+        ],
     ],
 
 ];

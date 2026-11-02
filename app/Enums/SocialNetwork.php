@@ -9,12 +9,14 @@ enum SocialNetwork: string
 {
     case Meta = 'meta';
     case LinkedIn = 'linkedin';
+    case Threads = 'threads';
 
     public function label(): string
     {
         return match ($this) {
             self::Meta => 'Facebook & Instagram',
             self::LinkedIn => 'LinkedIn',
+            self::Threads => 'Threads',
         };
     }
 

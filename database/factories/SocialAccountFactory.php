@@ -51,4 +51,15 @@ class SocialAccountFactory extends Factory
             'token_expires_at' => now()->addDays(60),
         ]);
     }
+
+    public function threads(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'provider' => SocialProvider::Threads,
+            'kind' => SocialAccountKind::Profile,
+            'handle' => fake()->userName(),
+            'access_token' => 'threads-token',
+            'token_expires_at' => now()->addDays(60),
+        ]);
+    }
 }
