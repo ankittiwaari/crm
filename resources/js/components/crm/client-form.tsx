@@ -371,9 +371,9 @@ export function ClientForm({ client, options, onDone }: Props) {
                                 Automatic WhatsApp messages
                             </Label>
                             <p className="text-xs text-muted-foreground">
-                                Renewal notices, overdue reminders and payment
-                                thank-yous go to the billing contact, if they
-                                agreed to WhatsApp messages.
+                                New invoices, renewal notices, overdue reminders
+                                and payment thank-yous go to the billing
+                                contact, if they agreed to WhatsApp messages.
                             </p>
                         </div>
                     </div>

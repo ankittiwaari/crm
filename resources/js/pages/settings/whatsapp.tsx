@@ -32,7 +32,7 @@ type Definition = {
     label: string;
     header: string | null;
     body: string;
-    variables: string[];
+    variables: Record<string, string>;
 };
 
 type Props = {
@@ -402,12 +402,16 @@ export default function WhatsAppSettings({
                                                     Header: {definition.header}
                                                 </p>
                                             )}
-                                            <p>{definition.body}</p>
+                                            <p className="whitespace-pre-line">
+                                                {definition.body}
+                                            </p>
                                             <p className="mt-1 text-muted-foreground">
-                                                {definition.variables
+                                                {Object.entries(
+                                                    definition.variables,
+                                                )
                                                     .map(
-                                                        (variable, index) =>
-                                                            `{{${index + 1}}} ${variable}`,
+                                                        ([name, label]) =>
+                                                            `{{${name}}} ${label}`,
                                                     )
                                                     .join(' · ')}
                                             </p>

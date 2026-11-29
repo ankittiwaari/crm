@@ -12,6 +12,7 @@ use App\Http\Controllers\InvoiceFinaliseController;
 use App\Http\Controllers\InvoiceMessageController;
 use App\Http\Controllers\InvoicePaymentController;
 use App\Http\Controllers\InvoicePdfController;
+use App\Http\Controllers\MessageController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ReminderController;
 use App\Http\Controllers\ReportController;
@@ -46,6 +47,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('renewals.destroy');
 
     Route::resource('reminders', ReminderController::class)->only(['index', 'store', 'update', 'destroy']);
+    Route::get('messages', [MessageController::class, 'index'])->name('messages.index');
 
     Route::resource('expenses', ExpenseController::class)->only(['index', 'store', 'update', 'destroy']);
     Route::get('reports', [ReportController::class, 'index'])->name('reports.index');

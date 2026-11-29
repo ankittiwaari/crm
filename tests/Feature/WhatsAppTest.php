@@ -63,10 +63,16 @@ function signedWebhook(array $payload): TestResponse
     ], $body);
 }
 
-test('an invoice is sent as a template with the PDF attached and logged as sent', function () {
+test('an invoice is sent as a template with named variables and logged as sent', function () {
     fakeMeta();
     $contact = optedInContact();
     $invoice = Invoice::factory()->for($contact->client)->create(['number' => 'INV/2026-27/0001', 'seller_snapshot' => ['legal_name' => 'Acme Software']]);
+    foreach (['School ERP (1 year)', 'Onboarding'] as $position => $description) {
+        $invoice->items()->create([
+            'description' => $description, 'sac_code' => '998314', 'position' => $position, 'quantity' => 1, 'unit_price' => 100,
+            'tax_rate' => 18, 'taxable_amount' => 100, 'cgst' => 9, 'sgst' => 9, 'line_total' => 118,
+        ]);
+    }
 
     $this->actingAs($this->user)
         ->post(route('invoices.whatsapp-api', $invoice), ['contact' => $contact->id])
@@ -79,16 +85,22 @@ test('an invoice is sent as a template with the PDF attached and logged as sent'
             && $request->hasHeader('Authorization', 'Bearer secret-token')
             && $request['to'] === '919845012345'
             && $template['name'] === 'invoice_issued'
-            && str_contains($template['components'][0]['parameters'][0]['document']['link'], '/i/')
-            && $template['components'][0]['parameters'][0]['document']['filename'] === 'INV-2026-27-0001.pdf'
-            && array_column($template['components'][1]['parameters'], 'text') === ['R. Sharma', 'INV/2026-27/0001', '₹63,720.00', '19 Nov 2026', 'Acme Software'];
+            && count($template['components']) === 1
+            && array_column($template['components'][0]['parameters'], 'text', 'parameter_name') === [
+                'customer_name' => 'R. Sharma',
+                'order_number' => 'INV/2026-27/0001',
+                'order_items' => 'School ERP (1 year), Onboarding',
+                'order_total' => '₹63,720.00',
+                'order_date' => '20 Oct 2026',
+                'business_name' => 'Acme Software',
+            ];
     });
 
     $message = Message::sole();
 
     expect($message->status)->toBe('sent')
         ->and($message->provider_message_id)->toBe('wamid.ABC')
-        ->and($message->body)->toBe('Dear R. Sharma, please find attached invoice INV/2026-27/0001 for ₹63,720.00, due by 19 Nov 2026. Thank you, Acme Software');
+        ->and($message->body)->toContain("Your order INV/2026-27/0001 has been placed successfully.\n\nItems: School ERP (1 year), Onboarding\nOrder total: ₹63,720.00");
 });
 
 test('contacts who have not agreed to WhatsApp messages are never messaged', function () {
@@ -129,7 +141,7 @@ test('a message Meta rejects is marked failed with Meta\'s reason', function () 
         ->and($message->error)->toBe('Template name does not exist in the translation');
 });
 
-test('overdue invoices are sent as payment reminders with the balance due', function () {
+test('overdue invoices are sent as payment reminders with the PDF and the balance due', function () {
     fakeMeta();
     $contact = optedInContact();
     $invoice = Invoice::factory()->overdueBy(10)->for($contact->client)->create(['amount_settled' => 1_000_000]);
@@ -137,7 +149,8 @@ test('overdue invoices are sent as payment reminders with the balance due', func
     $this->actingAs($this->user)->post(route('invoices.whatsapp-api', $invoice), ['contact' => $contact->id]);
 
     Http::assertSent(fn (Request $request) => $request['template']['name'] === 'payment_reminder'
-        && $request['template']['components'][1]['parameters'][2]['text'] === '₹53,720.00');
+        && $request['template']['components'][0]['parameters'][0]['document']['filename'] === $invoice->fileName()
+        && $request['template']['components'][1]['parameters'][2] == ['type' => 'text', 'parameter_name' => 'balance_due', 'text' => '₹53,720.00']);
 });
 
 test('clients with automation get a thank-you when a payment is recorded', function () {
@@ -151,7 +164,95 @@ test('clients with automation get a thank-you when a payment is recorded', funct
     ]);
 
     Http::assertSent(fn (Request $request) => $request['template']['name'] === 'payment_received'
-        && $request['template']['components'][0]['parameters'][1]['text'] === '₹63,720.00');
+        && array_column($request['template']['components'][0]['parameters'], 'text', 'parameter_name') === [
+            'customer_name' => 'R. Sharma',
+            'amount' => '₹63,720.00',
+            'invoice_number' => 'INV/2026-27/0001',
+            'payment_date' => '20 Oct 2026',
+            'payment_mode' => 'UPI',
+            'payment_reference' => '-',
+            'business_name' => 'Acme Software',
+        ]);
+});
+
+test('clients with automation are sent their invoice when it is issued', function () {
+    fakeMeta();
+    $client = Client::factory()->create(['whatsapp_automation' => true]);
+    optedInContact($client);
+
+    $this->actingAs($this->user)->post(route('invoices.store'), [
+        'client_id' => $client->id,
+        'issue_date' => '2026-10-20',
+        'due_date' => '2026-11-19',
+        'items' => [['description' => 'School ERP', 'sac_code' => '998314', 'quantity' => 1, 'unit_price' => '48000', 'tax_rate' => '18']],
+    ]);
+    $invoice = Invoice::query()->sole();
+
+    Http::assertNothingSent();
+
+    $this->actingAs($this->user)->post(route('invoices.finalise', $invoice))->assertSessionHasNoErrors();
+
+    Http::assertSent(fn (Request $request) => $request['template']['name'] === 'invoice_issued'
+        && array_column($request['template']['components'][0]['parameters'], 'text', 'parameter_name') === [
+            'customer_name' => 'R. Sharma',
+            'order_number' => $invoice->refresh()->number,
+            'order_items' => 'School ERP',
+            'order_total' => '₹56,640.00',
+            'order_date' => '20 Oct 2026',
+            'business_name' => 'Acme Software',
+        ]);
+    expect(Message::sole()->template)->toBe(WhatsAppTemplates::INVOICE_ISSUED);
+});
+
+test('paying a renewal invoice in full sends a renewal confirmation with the new date', function () {
+    fakeMeta();
+    $client = Client::factory()->create(['whatsapp_automation' => true]);
+    optedInContact($client);
+    $subscription = Subscription::factory()->for($client)->renewingIn(6)->create();
+    [$start, $end] = $subscription->nextPeriod();
+
+    $this->actingAs($this->user)->post(route('invoices.store'), [
+        'client_id' => $client->id,
+        'issue_date' => '2026-10-20',
+        'due_date' => '2026-11-19',
+        'items' => [[
+            'subscription_id' => $subscription->id, 'description' => 'Renewal', 'sac_code' => '998314',
+            'quantity' => 1, 'unit_price' => '48000', 'tax_rate' => '18',
+            'period_start' => $start->toDateString(), 'period_end' => $end->toDateString(),
+        ]],
+    ]);
+    $invoice = Invoice::query()->sole();
+    $this->actingAs($this->user)->post(route('invoices.finalise', $invoice));
+
+    expect(Message::query()->where('template', WhatsAppTemplates::RENEWAL_SUCCESS)->exists())->toBeFalse();
+
+    $this->actingAs($this->user)->post(route('invoices.payments.store', $invoice), [
+        'amount' => '56640', 'paid_on' => '2026-10-20', 'method' => 'upi',
+    ]);
+
+    Http::assertSent(fn (Request $request) => $request['template']['name'] === 'renewal_success'
+        && array_column($request['template']['components'][0]['parameters'], 'text', 'parameter_name') === [
+            'customer_name' => 'R. Sharma',
+            'product_name' => $subscription->product->name,
+            'valid_till' => '26 Oct 2027',
+            'invoice_number' => $invoice->refresh()->number,
+            'business_name' => 'Acme Software',
+        ]);
+    expect(Message::query()->where('template', WhatsAppTemplates::RENEWAL_SUCCESS)->sole()->recipient)->toBe('+919845012345');
+});
+
+test('a manual renewal is confirmed once, without an invoice number', function () {
+    fakeMeta();
+    $client = Client::factory()->create(['whatsapp_automation' => true]);
+    optedInContact($client);
+    $subscription = Subscription::factory()->for($client)->renewingIn(6)->create();
+
+    $this->actingAs($this->user)->post(route('subscriptions.renewals.store', $subscription), ['reason' => 'Cheque in transit']);
+
+    $message = Message::query()->where('template', WhatsAppTemplates::RENEWAL_SUCCESS)->sole();
+
+    expect($message->payload['components'][0]['parameters'][3])->toEqual(['type' => 'text', 'parameter_name' => 'invoice_number', 'text' => '-'])
+        ->and($message->body)->toContain('Valid till: 26 Oct 2027');
 });
 
 test('clients without automation get no automatic messages', function () {

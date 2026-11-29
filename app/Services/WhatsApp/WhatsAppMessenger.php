@@ -11,6 +11,7 @@ use App\Models\Invoice;
 use App\Models\Message;
 use App\Models\Payment;
 use App\Models\Subscription;
+use App\Models\SubscriptionPeriod;
 use App\Models\User;
 use App\Services\Invoices\InvoiceMessages;
 use App\Support\Money;
@@ -33,23 +34,32 @@ class WhatsAppMessenger
             throw new WhatsAppException('Issue the invoice before sending it.');
         }
 
-        $values = [
-            $contact->name,
-            (string) $invoice->number,
-            Money::format($type === WhatsAppTemplates::PAYMENT_REMINDER ? $invoice->balanceDue() : $invoice->total),
-            $invoice->due_date->format('d M Y'),
-            $this->businessName($invoice->seller_snapshot),
-        ];
+        $values = $type === WhatsAppTemplates::PAYMENT_REMINDER
+            ? [
+                'customer_name' => $contact->name,
+                'invoice_number' => (string) $invoice->number,
+                'balance_due' => Money::format($invoice->balanceDue()),
+                'due_date' => $invoice->due_date->format('d M Y'),
+                'business_name' => $this->businessName($invoice->seller_snapshot),
+            ]
+            : [
+                'customer_name' => $contact->name,
+                'order_number' => (string) $invoice->number,
+                'order_items' => $invoice->items->pluck('description')->filter()->implode(', ') ?: '-',
+                'order_total' => Money::format($invoice->total),
+                'order_date' => $invoice->issue_date->format('d M Y'),
+                'business_name' => $this->businessName($invoice->seller_snapshot),
+            ];
 
-        $header = [
+        $headers = WhatsAppTemplates::definitions()[$type]['attaches_invoice'] ? [[
             'type' => 'header',
             'parameters' => [[
                 'type' => 'document',
                 'document' => ['link' => $this->links->publicPdfUrl($invoice), 'filename' => $invoice->fileName()],
             ]],
-        ];
+        ]] : [];
 
-        return $this->queue($invoice->client, $contact, $type, $invoice, $values, [$header], $user);
+        return $this->queue($invoice->client, $contact, $type, $invoice, $values, $headers, $user);
     }
 
     public function renewal(Subscription $subscription, Contact $contact, ?User $user = null): Message
@@ -57,14 +67,33 @@ class WhatsAppMessenger
         $renewsOn = $subscription->current_period_end?->addDay();
 
         $values = [
-            $contact->name,
-            $subscription->product->name,
-            $renewsOn?->format('d M Y') ?? '',
-            Money::format($subscription->amountPerCycle()),
-            $this->businessName(),
+            'customer_name' => $contact->name,
+            'product_name' => $subscription->product->name,
+            'renewal_date' => $renewsOn?->format('d M Y') ?? '-',
+            'amount' => Money::format($subscription->amountPerCycle()),
+            'business_name' => $this->businessName(),
         ];
 
         return $this->queue($subscription->client, $contact, WhatsAppTemplates::RENEWAL_DUE, $subscription, $values, [], $user);
+    }
+
+    /**
+     * Confirm that a subscription was renewed, by payment or manually.
+     */
+    public function renewalSuccess(SubscriptionPeriod $period, Contact $contact, ?User $user = null): Message
+    {
+        $subscription = $period->subscription;
+        $invoice = $period->invoice;
+
+        $values = [
+            'customer_name' => $contact->name,
+            'product_name' => $subscription->product->name,
+            'valid_till' => $period->period_end->format('d M Y'),
+            'invoice_number' => filled($invoice?->number) ? (string) $invoice->number : '-',
+            'business_name' => $this->businessName($invoice?->seller_snapshot),
+        ];
+
+        return $this->queue($subscription->client, $contact, WhatsAppTemplates::RENEWAL_SUCCESS, $subscription, $values, [], $user);
     }
 
     public function paymentReceived(Payment $payment, Contact $contact, ?User $user = null): Message
@@ -72,10 +101,13 @@ class WhatsAppMessenger
         $invoice = $payment->invoice;
 
         $values = [
-            $contact->name,
-            Money::format($payment->amount),
-            (string) $invoice->number,
-            $this->businessName($invoice->seller_snapshot),
+            'customer_name' => $contact->name,
+            'amount' => Money::format($payment->amount),
+            'invoice_number' => (string) $invoice->number,
+            'payment_date' => $payment->paid_on->format('d M Y'),
+            'payment_mode' => $payment->method->label(),
+            'payment_reference' => filled($payment->reference) ? (string) $payment->reference : '-',
+            'business_name' => $this->businessName($invoice->seller_snapshot),
         ];
 
         return $this->queue($invoice->client, $contact, WhatsAppTemplates::PAYMENT_RECEIVED, $invoice, $values, [], $user);
@@ -98,7 +130,7 @@ class WhatsAppMessenger
     }
 
     /**
-     * @param  list<string>  $values
+     * @param  array<string, string>  $values  Named template variables and their values.
      * @param  list<array<string, mixed>>  $headerComponents
      */
     private function queue(Client $client, Contact $contact, string $type, Model $messageable, array $values, array $headerComponents, ?User $user): Message
@@ -126,7 +158,11 @@ class WhatsAppMessenger
                     ...$headerComponents,
                     [
                         'type' => 'body',
-                        'parameters' => array_map(fn (string $value): array => ['type' => 'text', 'text' => $value], $values),
+                        'parameters' => array_map(
+                            fn (string $name, string $value): array => ['type' => 'text', 'parameter_name' => $name, 'text' => $value],
+                            array_keys($values),
+                            $values,
+                        ),
                     ],
                 ],
             ],

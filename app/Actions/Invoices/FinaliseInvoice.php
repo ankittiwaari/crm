@@ -10,6 +10,7 @@ use App\Models\Invoice;
 use App\Models\InvoiceItem;
 use App\Services\Invoices\InvoiceNumberGenerator;
 use App\Services\Invoices\InvoiceParties;
+use App\Services\WhatsApp\WhatsAppAutomations;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -20,11 +21,13 @@ class FinaliseInvoice
         private InvoiceNumberGenerator $numbers,
         private InvoiceParties $parties,
         private RenewalLedger $ledger,
+        private WhatsAppAutomations $whatsapp,
     ) {}
 
     /**
      * Issue a draft: recalculate it against current details, freeze the seller and client
-     * details, and give it the next number for its financial year.
+     * details, and give it the next number for its financial year. Clients with WhatsApp
+     * automation are sent the invoice once it is issued.
      */
     public function handle(Invoice $invoice): Invoice
     {
@@ -45,7 +48,7 @@ class FinaliseInvoice
             throw ValidationException::withMessages(['invoice' => 'Add at least one line before issuing the invoice.']);
         }
 
-        return DB::transaction(function () use ($invoice, $profile): Invoice {
+        DB::transaction(function () use ($invoice, $profile): void {
             $items = array_values($invoice->items->map(fn (InvoiceItem $item): array => [
                 ...$item->only([
                     'subscription_id', 'product_id', 'description', 'sac_code', 'quantity',
@@ -67,8 +70,10 @@ class FinaliseInvoice
             ])->save();
 
             $this->ledger->registerInvoice($invoice);
-
-            return $invoice;
         });
+
+        $this->whatsapp->invoiceIssued($invoice);
+
+        return $invoice;
     }
 }

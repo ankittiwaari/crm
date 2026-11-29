@@ -12,6 +12,7 @@ use App\Models\Reminder;
 use App\Models\Subscription;
 use App\Models\SubscriptionPeriod;
 use App\Models\User;
+use App\Services\WhatsApp\WhatsAppAutomations;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -22,6 +23,8 @@ use Illuminate\Validation\ValidationException;
  */
 class RenewalLedger
 {
+    public function __construct(private WhatsAppAutomations $whatsapp) {}
+
     /**
      * Record the periods an issued invoice bills for, awaiting payment.
      */
@@ -173,7 +176,8 @@ class RenewalLedger
     }
 
     /**
-     * Move the subscription's current period forward to a settled period.
+     * Move the subscription's current period forward to a settled period, and tell the client
+     * on WhatsApp (when automation is on) that the renewal went through.
      */
     private function advance(Subscription $subscription, SubscriptionPeriod $period): void
     {
@@ -190,6 +194,9 @@ class RenewalLedger
         $this->completeReminders(Reminder::query()
             ->whereMorphedTo('remindable', $subscription)
             ->where('type', ReminderType::Renewal));
+
+        $period->setRelation('subscription', $subscription);
+        $this->whatsapp->renewalSucceeded($period);
     }
 
     /**

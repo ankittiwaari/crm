@@ -6,6 +6,7 @@ import {
     FileText,
     LayoutGrid,
     Megaphone,
+    MessageCircle,
     Package,
     Receipt,
     Users,
@@ -27,6 +28,7 @@ import { edit as businessProfile } from '@/routes/business-profile';
 import { index as clients } from '@/routes/clients';
 import { index as expenses } from '@/routes/expenses';
 import { index as invoices } from '@/routes/invoices';
+import { index as messages } from '@/routes/messages';
 import { index as products } from '@/routes/products';
 import { index as reminders } from '@/routes/reminders';
 import { index as reports } from '@/routes/reports';
@@ -48,6 +50,11 @@ const mainNavItems: NavItem[] = [
         title: 'Invoices',
         href: invoices(),
         icon: FileText,
+    },
+    {
+        title: 'Messages',
+        href: messages(),
+        icon: MessageCircle,
     },
     {
         title: 'Social',
